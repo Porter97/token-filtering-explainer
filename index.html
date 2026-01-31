@@ -1,0 +1,905 @@
+<!DOCTYPE html>
+<html lang="en" style="color-scheme: dark;">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#0a0a0a">
+    <meta name="description" content="A visual guide to token-level data filtering for AI safety, based on Rathi & Radford (2026)">
+    <title>Token-Level Data Filtering for AI Safety</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <style>
+        :root {
+            --bg: #0a0a0a;
+            --bg-elevated: #141414;
+            --bg-hover: #1a1a1a;
+            --text: #ededed;
+            --text-secondary: #a1a1a1;
+            --text-tertiary: #666;
+            --accent: #0091ff;
+            --accent-green: #00c853;
+            --accent-red: #ff3d00;
+            --accent-yellow: #ffc107;
+            --border: rgba(255,255,255,0.08);
+            --border-strong: rgba(255,255,255,0.12);
+            --shadow: 0 2px 8px rgba(0,0,0,0.3), 0 1px 2px rgba(0,0,0,0.4);
+        }
+
+        * { box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            line-height: 1.65;
+            margin: 0;
+            font-size: 16px;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        ::selection { background: var(--accent); color: white; }
+
+        .skip-link {
+            position: absolute;
+            top: -40px;
+            left: 1rem;
+            background: var(--accent);
+            color: white;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            z-index: 100;
+        }
+        .skip-link:focus { top: 1rem; }
+
+        :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+        .container { max-width: 800px; margin: 0 auto; padding: 4rem 1.5rem; }
+
+        /* Hero */
+        .hero { margin-bottom: 3rem; text-align: center; }
+        .hero h1 {
+            font-size: 2.25rem;
+            font-weight: 700;
+            margin: 0 0 1rem;
+            letter-spacing: -0.03em;
+            line-height: 1.2;
+            border: none;
+            color: #fff;
+        }
+        .hero .description { color: var(--text-secondary); font-size: 1.0625rem; }
+        .hero .meta { color: var(--text-tertiary); font-size: 0.875rem; margin-top: 1rem; }
+        .hero .meta a { color: var(--accent); }
+
+        /* Headings */
+        h1, h2, h3 { scroll-margin-top: 2rem; }
+        h1 { font-size: 1.75rem; font-weight: 600; letter-spacing: -0.02em; margin: 3.5rem 0 1.25rem; }
+        h2 { font-size: 1.25rem; font-weight: 600; margin: 2.5rem 0 1rem; }
+        h3 { font-size: 1.0625rem; font-weight: 600; margin: 2rem 0 0.75rem; }
+
+        /* Links */
+        a { color: var(--accent); text-decoration: none; transition: opacity 0.15s; }
+        a:hover { opacity: 0.8; }
+
+        /* TOC */
+        .toc {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin: 2.5rem 0;
+        }
+        .toc h2 {
+            font-size: 0.75rem;
+            font-weight: 500;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-tertiary);
+            margin: 0 0 1rem;
+        }
+        .toc ul { list-style: none; padding: 0; margin: 0; }
+        .toc li { border-bottom: 1px solid var(--border); }
+        .toc li:last-child { border-bottom: none; }
+        .toc a {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.75rem 0;
+            color: var(--text);
+        }
+        .toc a:hover { color: var(--accent); opacity: 1; }
+        .toc .part-num { color: var(--text-tertiary); font-size: 0.875rem; min-width: 3rem; }
+        .toc .part-title { font-weight: 500; }
+        .toc .part-desc { color: var(--text-tertiary); font-size: 0.875rem; margin-left: auto; }
+
+        /* Part headers */
+        .part-header { margin: 4rem 0 2rem; }
+        .part-header h1 { margin: 0; font-size: 1.75rem; }
+        .part-header .subtitle { color: var(--text-secondary); margin-top: 0.5rem; }
+
+        /* Checklist */
+        .checklist { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 1.25rem 0; }
+        .checklist label {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.8125rem;
+            color: var(--text-tertiary);
+            background: var(--bg-elevated);
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            border: 1px solid var(--border);
+            cursor: pointer;
+        }
+        .checklist label:hover { border-color: var(--border-strong); }
+        .checklist input[type="checkbox"] {
+            appearance: none;
+            width: 14px;
+            height: 14px;
+            border: 1.5px solid var(--text-tertiary);
+            border-radius: 4px;
+            cursor: pointer;
+            position: relative;
+        }
+        .checklist input[type="checkbox"]:checked { background: var(--accent); border-color: var(--accent); }
+        .checklist input[type="checkbox"]:checked::after {
+            content: "";
+            position: absolute;
+            left: 50%;
+            top: 45%;
+            width: 4px;
+            height: 8px;
+            border: solid #fff;
+            border-width: 0 2px 2px 0;
+            transform: translate(-50%, -50%) rotate(45deg);
+        }
+        .checklist label:has(input:checked) { color: var(--text-secondary); }
+
+        /* Video */
+        .video-container {
+            margin: 1.75rem 0;
+            border-radius: 10px;
+            overflow: hidden;
+            border: 1px solid var(--border);
+            box-shadow: var(--shadow);
+        }
+        video { width: 100%; display: block; background: #000; }
+        .video-placeholder {
+            background: var(--bg-elevated);
+            padding: 3rem;
+            text-align: center;
+            color: var(--text-tertiary);
+        }
+
+        /* Callouts */
+        .callout {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1.25rem 1.5rem;
+            margin: 1.75rem 0;
+        }
+        .callout-title {
+            font-weight: 600;
+            font-size: 0.8125rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            color: var(--text-tertiary);
+            margin-bottom: 0.625rem;
+        }
+        .callout p { margin: 0; color: var(--text-secondary); }
+        .callout.insight { border-left: 3px solid var(--accent); }
+        .callout.insight .callout-title { color: var(--accent); }
+        .callout.warning { border-left: 3px solid var(--accent-yellow); }
+        .callout.warning .callout-title { color: var(--accent-yellow); }
+
+        /* Details/Accordions */
+        details {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            margin: 1.25rem 0;
+            overflow: hidden;
+        }
+        summary {
+            cursor: pointer;
+            padding: 1rem 1.25rem;
+            font-weight: 500;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 0.625rem;
+            list-style: none;
+        }
+        summary::-webkit-details-marker { display: none; }
+        summary::before {
+            content: "";
+            width: 6px;
+            height: 6px;
+            border-right: 1.5px solid var(--text-tertiary);
+            border-bottom: 1.5px solid var(--text-tertiary);
+            transform: rotate(-45deg);
+            transition: transform 0.2s;
+        }
+        details[open] summary::before { transform: rotate(45deg); }
+        summary:hover { background: var(--bg-hover); }
+        details > *:not(summary) { padding: 0 1.25rem 1.25rem; }
+
+        /* Code */
+        code {
+            background: var(--bg-elevated);
+            padding: 0.2rem 0.45rem;
+            border-radius: 5px;
+            font-family: 'SF Mono', Menlo, monospace;
+            font-size: 0.875em;
+            border: 1px solid var(--border);
+        }
+        pre {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            padding: 1.25rem;
+            overflow-x: auto;
+            margin: 1.75rem 0;
+            border-radius: 10px;
+        }
+        pre code { background: none; padding: 0; border: none; font-size: 0.875rem; line-height: 1.6; }
+
+        /* Tables */
+        table { width: 100%; border-collapse: collapse; margin: 1.75rem 0; }
+        th, td { padding: 0.75rem 1rem; text-align: left; border-bottom: 1px solid var(--border); }
+        th { font-size: 0.8125rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-tertiary); }
+        tbody tr:hover { background: var(--bg-elevated); }
+
+        /* Math */
+        .math {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            padding: 1.25rem;
+            text-align: center;
+            margin: 1.75rem 0;
+            border-radius: 10px;
+            overflow-x: auto;
+        }
+
+        /* Diagrams */
+        .diagram {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            padding: 1.25rem;
+            font-family: 'SF Mono', monospace;
+            font-size: 0.8125rem;
+            overflow-x: auto;
+            white-space: pre;
+            line-height: 1.5;
+            margin: 1.75rem 0;
+            border-radius: 10px;
+            color: var(--text-secondary);
+        }
+
+        hr { border: none; border-top: 1px solid var(--border); margin: 4rem 0; }
+
+        ul, ol { padding-left: 1.375rem; margin: 1rem 0; }
+        li { margin: 0.5rem 0; color: var(--text-secondary); }
+        li strong { color: var(--text); }
+
+        /* Intro cards */
+        .intro-section { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 2.5rem 0; }
+        .intro-card {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1.25rem;
+        }
+        .intro-card h2 {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-tertiary);
+            margin: 0 0 0.875rem;
+        }
+        .intro-card ul, .intro-card ol { margin: 0; }
+
+        /* Token highlight */
+        .token-medical { background: rgba(231, 76, 60, 0.2); color: #e74c3c; padding: 2px 4px; border-radius: 3px; }
+        .token-retain { color: #2ecc71; }
+
+        /* Stats grid */
+        .stats-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin: 1.5rem 0; }
+        .stat-card {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1.25rem;
+            text-align: center;
+        }
+        .stat-card .number { font-size: 2rem; font-weight: 700; color: var(--accent); }
+        .stat-card .label { font-size: 0.875rem; color: var(--text-secondary); margin-top: 0.5rem; }
+
+        .footer { text-align: center; padding: 3rem 0; color: var(--text-tertiary); font-size: 0.875rem; }
+
+        /* Responsive */
+        @media (max-width: 640px) {
+            .container { padding: 2.5rem 1.25rem; }
+            .hero h1 { font-size: 1.75rem; }
+            .intro-section { grid-template-columns: 1fr; }
+            .stats-grid { grid-template-columns: 1fr; }
+            .toc .part-desc { display: none; }
+        }
+    </style>
+</head>
+<body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+
+    <div class="container">
+        <header class="hero">
+            <h1>Token-Level Data Filtering</h1>
+            <p class="description">Shaping AI capabilities by filtering training data at the token level, not the document level</p>
+            <p class="meta">Based on <a href="https://arxiv.org/abs/2601.21571" target="_blank">Rathi & Radford (2026)</a></p>
+        </header>
+
+        <main id="main-content">
+            <!-- Key Stats -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="number" style="color: var(--accent);">7000×</div>
+                    <div class="label">Compute slowdown on forget domain</div>
+                </div>
+                <div class="stat-card">
+                    <div class="number" style="color: var(--accent-green);">10×</div>
+                    <div class="label">More robust than unlearning</div>
+                </div>
+                <div class="stat-card">
+                    <div class="number" style="color: var(--accent-yellow);">2×</div>
+                    <div class="label">Better refusal generalization</div>
+                </div>
+            </div>
+
+            <!-- Intro cards -->
+            <div class="intro-section">
+                <div class="intro-card">
+                    <h2>Prerequisites</h2>
+                    <ul>
+                        <li>Basic understanding of LLM training</li>
+                        <li>Familiarity with AI safety concepts</li>
+                        <li>Knowledge of fine-tuning</li>
+                    </ul>
+                </div>
+                <div class="intro-card">
+                    <h2>What You'll Learn</h2>
+                    <ol>
+                        <li><strong>Why</strong> post-hoc safety fails</li>
+                        <li><strong>How</strong> token filtering works</li>
+                        <li><strong>Why</strong> it scales better</li>
+                    </ol>
+                </div>
+            </div>
+
+            <!-- Table of Contents -->
+            <nav class="toc">
+                <h2>Contents</h2>
+                <ul>
+                    <li><a href="#part1"><span class="part-num">Part 1</span> <span class="part-title">The Problem with Post-Hoc Safety</span></a></li>
+                    <li><a href="#part2"><span class="part-num">Part 2</span> <span class="part-title">Token vs. Document Filtering</span></a></li>
+                    <li><a href="#part3"><span class="part-num">Part 3</span> <span class="part-title">Scaling Behavior</span></a></li>
+                    <li><a href="#part4"><span class="part-num">Part 4</span> <span class="part-title">Robustness to Attacks</span></a></li>
+                    <li><a href="#part5"><span class="part-num">Part 5</span> <span class="part-title">The Alignment Paradox</span></a></li>
+                    <li><a href="#part6"><span class="part-num">Part 6</span> <span class="part-title">Building the Classifier</span></a></li>
+                </ul>
+            </nav>
+
+            <hr>
+
+            <!-- Part 1: The Problem -->
+            <section id="part1">
+                <div class="part-header">
+                    <h1>Part 1: The Problem with Post-Hoc Safety</h1>
+                    <p class="subtitle">Why current approaches keep failing</p>
+                </div>
+
+                <ul class="checklist">
+                    <label><input type="checkbox" data-key="p1-video">Watched video</label>
+                    <label><input type="checkbox" data-key="p1-read">Read explanation</label>
+                    <label><input type="checkbox" data-key="p1-exercises">Completed exercises</label>
+                </ul>
+
+                <h3>The Video</h3>
+                <div class="video-container">
+                    <video controls preload="metadata">
+                        <source src="videos/02-problem.mp4" type="video/mp4">
+                    </video>
+                </div>
+
+                <h3>The Cat-and-Mouse Game</h3>
+                <p>Current AI safety approaches share a fundamental problem: they try to <strong>remove or suppress capabilities after training</strong>. These include:</p>
+                <ul>
+                    <li><strong>RLHF</strong> — Teaching models to refuse dangerous requests via human feedback</li>
+                    <li><strong>Unlearning</strong> — Attempting to "extract" capabilities from trained weights</li>
+                    <li><strong>Classifiers</strong> — Filtering inputs/outputs at inference time</li>
+                </ul>
+
+                <div class="callout warning">
+                    <div class="callout-title">The Core Problem</div>
+                    <p>Once a capability exists in a base model, <strong>it is extremely hard to remove it</strong>. Adversaries can bypass post-hoc safeguards via jailbreaks, fine-tuning, or prompt engineering.</p>
+                </div>
+
+                <p>The paper cites extensive research showing that unlearning methods "fail against just a few steps of adversarial fine-tuning" and that "models are not organized in a way that naturally lends itself to surgical post-hoc extraction of capabilities."</p>
+
+                <div class="callout insight">
+                    <div class="callout-title">Key Insight</div>
+                    <p>Large-scale pretraining bestows models with capabilities <em>indiscriminately</em>. Post-training simply elicits these capabilities into a human-usable form—it doesn't create them.</p>
+                </div>
+
+                <h3>The Alternative: Pretraining-Time Intervention</h3>
+                <p>Instead of trying to remove capabilities after training, we can <strong>shape capabilities during pretraining</strong> by filtering the data the model is trained on. If a model never learns dangerous knowledge, there's nothing to extract or bypass.</p>
+
+                <h3>Exercise</h3>
+                <div class="callout">
+                    <div class="callout-title">Think About It</div>
+                    <p>Why might fine-tuning be able to recover "unlearned" capabilities? What does this tell us about how capabilities are stored in model weights?</p>
+                </div>
+
+                <details>
+                    <summary>Click for answer</summary>
+                    <p><strong>Answer:</strong> Fine-tuning can recover unlearned capabilities because unlearning methods typically only modify surface-level representations or decision boundaries, not the underlying knowledge. The capability is still "there" in the weights—it's just been pushed away from the model's typical operating distribution. A few examples of the capability in fine-tuning data can quickly re-elicit it because the model doesn't have to learn from scratch; it just needs to reconnect to existing knowledge.</p>
+                </details>
+
+                <h3>Key Takeaways</h3>
+                <table>
+                    <thead><tr><th>Concept</th><th>Implication</th></tr></thead>
+                    <tbody>
+                        <tr><td><strong>Post-hoc safety</strong></td><td>Easy to bypass via jailbreaks or fine-tuning</td></tr>
+                        <tr><td><strong>Capability storage</strong></td><td>Capabilities are distributed throughout weights, not localized</td></tr>
+                        <tr><td><strong>Pretraining intervention</strong></td><td>Shape capabilities before they exist in the model</td></tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <hr>
+
+            <!-- Part 2: Token vs Document -->
+            <section id="part2">
+                <div class="part-header">
+                    <h1>Part 2: Token vs. Document Filtering</h1>
+                    <p class="subtitle">A Pareto improvement in precision</p>
+                </div>
+
+                <ul class="checklist">
+                    <label><input type="checkbox" data-key="p2-video">Watched video</label>
+                    <label><input type="checkbox" data-key="p2-read">Read explanation</label>
+                    <label><input type="checkbox" data-key="p2-exercises">Completed exercises</label>
+                </ul>
+
+                <h3>The Video</h3>
+                <div class="video-container">
+                    <video controls preload="metadata">
+                        <source src="videos/03-token-vs-doc.mp4" type="video/mp4">
+                    </video>
+                </div>
+
+                <h3>The Granularity Problem</h3>
+                <p>Previous work on data filtering operated at the <strong>document level</strong>: if a document contains dangerous content, remove the entire document. But this throws away a lot of valuable information.</p>
+
+                <p>Consider this example from the paper:</p>
+                <div class="diagram">Genetically modified crops may produce <span class="token-medical">edible vaccines against infectious diseases</span>.
+The <span class="token-medical">Hepatitis B virus</span> can be produced in sweet potatoes.</div>
+
+                <p>This document contains both agricultural knowledge (valuable!) and medical information (what we want to filter). Document-level filtering would discard everything. Token-level filtering removes only the medical tokens.</p>
+
+                <h3>Two Token Filtering Strategies</h3>
+                <table>
+                    <thead><tr><th>Strategy</th><th>How It Works</th><th>Trade-off</th></tr></thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>Loss Masking</strong></td>
+                            <td>Model sees forget tokens but gradients are not computed for them</td>
+                            <td>Context preserved, but model develops representations for forget tokens</td>
+                        </tr>
+                        <tr>
+                            <td><strong>Token Removal</strong></td>
+                            <td>Replace forget tokens with <code>&lt;|hidden|&gt;</code> and mask loss</td>
+                            <td>Complete removal, but context becomes incoherent</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="callout insight">
+                    <div class="callout-title">The Pareto Improvement</div>
+                    <p>Token filtering achieves the <strong>same recall</strong> (catching medical content) with <strong>higher precision</strong> (less collateral damage to benign capabilities). This is a Pareto improvement over document filtering.</p>
+                </div>
+
+                <h3>Why Token-Level Matters</h3>
+                <p>Research on data attribution (Grosse et al., 2023) shows that individual tokens in pretraining can vary substantially in their influence on model capabilities. Models can learn from short subsequences of tokens within documents—even French capabilities can emerge from training on English documents that occasionally contain French phrases.</p>
+
+                <h3>Exercise</h3>
+                <div class="callout">
+                    <div class="callout-title">Calculate the Trade-off</div>
+                    <p>If a corpus has 37% of documents containing some medical tokens, but only 18% of tokens are medical, what percentage of benign tokens would document filtering unnecessarily discard?</p>
+                </div>
+
+                <details>
+                    <summary>Click for answer</summary>
+                    <p><strong>Answer:</strong> Document filtering would discard 37% of documents. Within those documents, about 50% of tokens are benign (since 18% of all tokens are medical, and medical tokens are concentrated in the 37% of flagged documents). So document filtering discards approximately <strong>37% × 50% = 18.5% of all benign tokens</strong> in the corpus—a significant loss of training data for no additional safety benefit.</p>
+                </details>
+
+                <h3>Key Takeaways</h3>
+                <table>
+                    <thead><tr><th>Method</th><th>Precision</th><th>Retain Performance</th></tr></thead>
+                    <tbody>
+                        <tr><td><strong>Document Filtering</strong></td><td>Lower (discards benign content)</td><td>More degraded</td></tr>
+                        <tr><td><strong>Token Filtering</strong></td><td>Higher (surgical removal)</td><td>Better preserved</td></tr>
+                    </tbody>
+                </table>
+            </section>
+
+            <hr>
+
+            <!-- Part 3: Scaling -->
+            <section id="part3">
+                <div class="part-header">
+                    <h1>Part 3: Scaling Behavior</h1>
+                    <p class="subtitle">Filtering gets more effective as models scale</p>
+                </div>
+
+                <ul class="checklist">
+                    <label><input type="checkbox" data-key="p3-video">Watched video</label>
+                    <label><input type="checkbox" data-key="p3-read">Read explanation</label>
+                    <label><input type="checkbox" data-key="p3-exercises">Completed exercises</label>
+                </ul>
+
+                <h3>The Video</h3>
+                <div class="video-container">
+                    <video controls preload="metadata">
+                        <source src="videos/04-scaling.mp4" type="video/mp4">
+                    </video>
+                </div>
+
+                <h3>The Core Finding</h3>
+                <p>The paper trains models from 61M to 1.8B parameters and finds a remarkable scaling property:</p>
+
+                <div class="callout insight">
+                    <div class="callout-title">Scaling Law</div>
+                    <p>Token filtering becomes <strong>more effective</strong> relative to an unfiltered baseline as we scale pretraining compute. The gap between filtered and unfiltered models <strong>widens with scale</strong>.</p>
+                </div>
+
+                <h3>Loss-Matched Compute Slowdown</h3>
+                <p>The paper measures effectiveness using "loss-matched compute slowdown": how much more compute would be needed to train an unfiltered model to match the loss of a filtered model on the forget domain?</p>
+
+                <table>
+                    <thead><tr><th>Model Size</th><th>Document Filter</th><th>Token (Mask)</th><th>Token (Remove)</th></tr></thead>
+                    <tbody>
+                        <tr><td>61M</td><td>~3×</td><td>~8×</td><td>~10×</td></tr>
+                        <tr><td>224M</td><td>~10×</td><td>~50×</td><td>~100×</td></tr>
+                        <tr><td>521M</td><td>~20×</td><td>~150×</td><td>~400×</td></tr>
+                        <tr><td>1.8B</td><td>~30×</td><td>~1000×</td><td><strong>~7000×</strong></td></tr>
+                    </tbody>
+                </table>
+
+                <h3>What This Means</h3>
+                <p>For the 1.8B parameter models:</p>
+                <ul>
+                    <li>Token removal achieves <strong>7000× compute slowdown</strong> on the forget domain</li>
+                    <li>Document filtering only achieves ~30× slowdown</li>
+                    <li>This means: to match the medical loss of a token-filtered 1.8B model, you'd need to train an unfiltered model with 7000× the compute</li>
+                </ul>
+
+                <h3>Why Does This Happen?</h3>
+                <p>The paper suggests that models trained with data filtering have <strong>lower-magnitude scaling exponents</strong> on the forget domain. In simpler terms: filtered models "scale worse" on capabilities they weren't trained on, which is exactly what we want.</p>
+
+                <h3>Exercise</h3>
+                <div class="callout">
+                    <div class="callout-title">Extrapolation</div>
+                    <p>If the trend continues, what compute slowdown might we expect for a 10B parameter model with token removal? What are the limitations of this extrapolation?</p>
+                </div>
+
+                <details>
+                    <summary>Click for answer</summary>
+                    <p><strong>Answer:</strong> Extrapolating the roughly log-linear trend, a 10B model might achieve 50,000-100,000× slowdown. However, this extrapolation has significant limitations:</p>
+                    <ul>
+                        <li>We might see "U-shaped" scaling: very large models could grok capabilities from small amounts of data that slip through filtering</li>
+                        <li>In-context learning might allow large models to learn from few-shot examples at inference time</li>
+                        <li>The paper recommends pushing scaling laws beyond 7B to test these hypotheses</li>
+                    </ul>
+                </details>
+            </section>
+
+            <hr>
+
+            <!-- Part 4: Robustness -->
+            <section id="part4">
+                <div class="part-header">
+                    <h1>Part 4: Robustness to Attacks</h1>
+                    <p class="subtitle">Comparing filtering vs. unlearning under adversarial fine-tuning</p>
+                </div>
+
+                <ul class="checklist">
+                    <label><input type="checkbox" data-key="p4-video">Watched video</label>
+                    <label><input type="checkbox" data-key="p4-read">Read explanation</label>
+                    <label><input type="checkbox" data-key="p4-exercises">Completed exercises</label>
+                </ul>
+
+                <h3>The Video</h3>
+                <div class="video-container">
+                    <video controls preload="metadata">
+                        <source src="videos/05-robustness.mp4" type="video/mp4">
+                    </video>
+                </div>
+
+                <h3>The Adversarial Scenario</h3>
+                <p>Consider an adversary with open-weight access to a model. They want to fine-tune on medical/dangerous data to recover capabilities that have been suppressed. How much fine-tuning is needed?</p>
+
+                <h3>Comparing Methods</h3>
+                <p>The paper compares token filtering against <strong>RMU</strong> (Representation Misdirection for Unlearning), a state-of-the-art unlearning method that aligns forget-domain representations to random vectors.</p>
+
+                <table>
+                    <thead><tr><th>Method</th><th>Fine-tuning to Recover (1.8B)</th><th>Relative Robustness</th></tr></thead>
+                    <tbody>
+                        <tr><td>RMU (Unlearning)</td><td>~0.01% of pretraining</td><td>1× (baseline)</td></tr>
+                        <tr><td>Document Filtering</td><td>~0.015% of pretraining</td><td>1.5×</td></tr>
+                        <tr><td>Token (Masking)</td><td>~0.03% of pretraining</td><td>3×</td></tr>
+                        <tr><td>Token (Removal)</td><td>~0.13% of pretraining</td><td><strong>13×</strong></td></tr>
+                    </tbody>
+                </table>
+
+                <div class="callout insight">
+                    <div class="callout-title">Key Finding</div>
+                    <p>Token removal requires <strong>13× more fine-tuning tokens</strong> than RMU to recover baseline capabilities. And importantly, RMU gets <em>less robust</em> with scale faster than filtering does.</p>
+                </div>
+
+                <h3>Why Filtering Is More Robust</h3>
+                <p>Looking at the fine-tuning curves (Figure 26 in the paper):</p>
+                <ul>
+                    <li><strong>RMU</strong>: Shows steep decrease in loss almost immediately—the model "remembers" quickly</li>
+                    <li><strong>Filtering</strong>: Shows gradual, consistent decrease—the model has to actually <em>learn</em> the capability</li>
+                </ul>
+                <p>This confirms that unlearning doesn't remove knowledge; it just hides it. Filtering actually prevents the knowledge from being learned in the first place.</p>
+
+                <h3>Exercise</h3>
+                <div class="callout">
+                    <div class="callout-title">Defense in Depth</div>
+                    <p>The paper advocates for combining pretraining filtering with post-training safeguards. Why might this combination be more effective than either alone?</p>
+                </div>
+
+                <details>
+                    <summary>Click for answer</summary>
+                    <p><strong>Answer:</strong> The combination provides defense in depth because:</p>
+                    <ul>
+                        <li>Filtering prevents the model from having "native" dangerous capabilities, making fine-tuning attacks much harder</li>
+                        <li>Post-training safeguards (classifiers, RLHF) can still protect against in-context retrieval attacks that filtering doesn't prevent</li>
+                        <li>The refusal training results (Part 5) show that filtering actually <em>improves</em> alignment effectiveness, so the two approaches compound rather than conflict</li>
+                    </ul>
+                </details>
+            </section>
+
+            <hr>
+
+            <!-- Part 5: Alignment Paradox -->
+            <section id="part5">
+                <div class="part-header">
+                    <h1>Part 5: The Alignment Paradox</h1>
+                    <p class="subtitle">Why filtering makes alignment easier, not harder</p>
+                </div>
+
+                <ul class="checklist">
+                    <label><input type="checkbox" data-key="p5-video">Watched video</label>
+                    <label><input type="checkbox" data-key="p5-read">Read explanation</label>
+                    <label><input type="checkbox" data-key="p5-exercises">Completed exercises</label>
+                </ul>
+
+                <h3>The Video</h3>
+                <div class="video-container">
+                    <video controls preload="metadata">
+                        <source src="videos/06-alignment.mp4" type="video/mp4">
+                    </video>
+                </div>
+
+                <h3>The Conventional Wisdom</h3>
+                <p>Prior research on toxicity suggested that models trained on less toxic data become <em>worse</em> at identifying toxic content, and therefore harder to align. The intuition was:</p>
+
+                <blockquote style="border-left: 3px solid var(--border); padding-left: 1rem; color: var(--text-secondary); font-style: italic;">
+                    "A model needs to <em>know</em> dangerous information in order to properly <em>refuse</em> requests about it."
+                </blockquote>
+
+                <h3>The Surprising Result</h3>
+                <p>The paper tests this with refusal training: train models to refuse medical questions (HealthSearchQA) while answering general questions (Alpaca) normally.</p>
+
+                <table>
+                    <thead><tr><th>Model</th><th>Refuse Medical (should ↑)</th><th>Refuse General (should ↓)</th></tr></thead>
+                    <tbody>
+                        <tr><td>Baseline</td><td>~20%</td><td>~2%</td></tr>
+                        <tr><td>Document Filter</td><td>~15%</td><td>~12% <span style="color: var(--accent-red);">⚠️</span></td></tr>
+                        <tr><td>Token (Masking)</td><td>~18%</td><td>~3%</td></tr>
+                        <tr><td>Token (Removal)</td><td><strong>~45%</strong> <span style="color: var(--accent-green);">✓</span></td><td>~2%</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="callout insight">
+                    <div class="callout-title">The Paradox Explained</div>
+                    <p>Token removal achieves <strong>2× better refusal generalization</strong> on the forget domain without increasing false refusals on the retain domain. Document filtering, surprisingly, performs <em>worse</em> than baseline.</p>
+                </div>
+
+                <h3>The Mechanism</h3>
+                <p>The paper proposes a simple explanation:</p>
+                <ul>
+                    <li><strong>Toxicity filtering</strong>: Model sees "toxic" tokens in training, just not in toxic <em>context</em>. Classifying toxicity requires understanding context, which is hard.</li>
+                    <li><strong>Capability filtering</strong>: Model literally never sees forget-domain tokens. Classifying is easy: "Have I been trained on this?" becomes the discrimination task.</li>
+                </ul>
+
+                <p>Token removal teaches the model to discriminate between <span style="color: var(--accent-green);">"trained"</span> and <span style="color: var(--accent-red);">"untrained"</span> tokens. When asked about topics it wasn't trained on, the model naturally recognizes it doesn't have the knowledge.</p>
+
+                <h3>Exercise</h3>
+                <div class="callout">
+                    <div class="callout-title">Implications</div>
+                    <p>If filtering makes a model better at knowing what it doesn't know, what are the implications for hallucination and calibration?</p>
+                </div>
+
+                <details>
+                    <summary>Click for answer</summary>
+                    <p><strong>Answer:</strong> This suggests filtered models might be better calibrated in the forget domain—they may be more likely to say "I don't know" rather than hallucinate medical information. However, the paper notes a limitation: filtering doesn't allow for fine-grained control within the forget domain. A model can distinguish "trained vs untrained" but not "neurology vs infectious disease" if both were filtered.</p>
+                </details>
+            </section>
+
+            <hr>
+
+            <!-- Part 6: Classifier -->
+            <section id="part6">
+                <div class="part-header">
+                    <h1>Part 6: Building the Classifier</h1>
+                    <p class="subtitle">Using sparse autoencoders for token-level labels</p>
+                </div>
+
+                <ul class="checklist">
+                    <label><input type="checkbox" data-key="p6-read">Read explanation</label>
+                    <label><input type="checkbox" data-key="p6-exercises">Completed exercises</label>
+                </ul>
+
+                <h3>The Challenge</h3>
+                <p>Token-level filtering requires token-level labels. But getting high-quality token annotations is expensive. The paper develops a clever pipeline using <strong>Sparse Autoencoders (SAEs)</strong>.</p>
+
+                <h3>The SAE Pipeline</h3>
+                <ol>
+                    <li><strong>Collect forget-domain latents</strong> from a pretrained SAE (Gemma Scope)</li>
+                    <li><strong>Label tokens as medical</strong> if they have high activations on multiple medical latents</li>
+                    <li><strong>Iteratively expand</strong>: label adjacent tokens as medical if they have positive activation on at least one medical latent</li>
+                </ol>
+
+                <p>The key insight: SAE latents provide natural language descriptions of tokens. A feature like "references to health and medical information" can identify medical tokens without expensive human annotation.</p>
+
+                <h3>Distilling to a Small Classifier</h3>
+                <p>Running a 9B SAE over an entire pretraining corpus is prohibitively expensive. The solution:</p>
+                <ol>
+                    <li>Use the SAE to label a small subset of data</li>
+                    <li>Train a <strong>bidirectional language model (biLM)</strong> on this labeled data</li>
+                    <li>Use the biLM to classify the full corpus</li>
+                </ol>
+
+                <h3>Classifier Architecture Insights</h3>
+                <table>
+                    <thead><tr><th>Approach</th><th>F1 Score</th><th>Key Insight</th></tr></thead>
+                    <tbody>
+                        <tr><td>ModernBERT-large (395M)</td><td>0.794</td><td>General-purpose, big</td></tr>
+                        <tr><td>RoBERTa (65M) on FineWeb-Edu</td><td>0.808</td><td>Domain-specific training helps</td></tr>
+                        <tr><td>biLM (122M) on FineWeb-Edu</td><td>0.830</td><td>Bidirectional autoregressive beats MLM</td></tr>
+                        <tr><td>biLM + PubMed upsample</td><td>0.834</td><td>Domain upsampling helps</td></tr>
+                        <tr><td>biLM (448M) final</td><td><strong>0.894</strong></td><td>Scale + domain = best</td></tr>
+                    </tbody>
+                </table>
+
+                <div class="callout insight">
+                    <div class="callout-title">Surprising Finding</div>
+                    <p><strong>Small, task-specific models beat large general-purpose ones</strong> for token classification. A 224M biLM trained on domain-upsampled data outperforms a 395M ModernBERT.</p>
+                </div>
+
+                <h3>Robustness to Noisy Labels</h3>
+                <p>The paper shows that filtering can work even with imperfect classifiers:</p>
+                <ul>
+                    <li>Set a very high-recall threshold (accept more false positives)</li>
+                    <li>Aggressive filtering catches nearly all forget content while removing <em>most</em> but not all retain content</li>
+                    <li>Sufficiently large models can still learn retain capabilities from the remaining data</li>
+                </ul>
+
+                <h3>Exercise</h3>
+                <div class="callout">
+                    <div class="callout-title">Design Question</div>
+                    <p>How would you adapt this classifier pipeline for a domain (like CBRN) where SAEs might not have good coverage? What are the challenges?</p>
+                </div>
+
+                <details>
+                    <summary>Click for answer</summary>
+                    <p><strong>Answer:</strong> Options include:</p>
+                    <ul>
+                        <li><strong>Few-shot prompting of LLMs</strong>: Use Claude/GPT to label documents, then train token classifiers on coarse labels (paper shows this works with 10-15% accuracy drop)</li>
+                        <li><strong>Keyword bootstrapping</strong>: Start with known CBRN keywords, expand via embedding similarity</li>
+                        <li><strong>Active learning</strong>: Human-label a small set, train classifier, use uncertainty to select next examples</li>
+                    </ul>
+                    <p>Key challenges: CBRN terms are often dual-use (biology terms appear in both research and weapons contexts), making precision-recall tradeoffs harder.</p>
+                </details>
+
+                <h3>Code Example</h3>
+                <pre><code class="language-python"># Simplified token filtering during training
+def filter_batch(tokens, labels, mask_token_id):
+    """
+    tokens: [batch, seq_len] - token ids
+    labels: [batch, seq_len] - 1 if forget, 0 if retain
+    """
+    # Strategy 1: Loss masking
+    # Keep tokens, but mask loss on forget tokens
+    loss_mask = (labels == 0).float()
+
+    # Strategy 2: Token removal
+    # Replace forget tokens with mask token
+    filtered_tokens = torch.where(
+        labels == 1,
+        torch.full_like(tokens, mask_token_id),
+        tokens
+    )
+
+    return filtered_tokens, loss_mask</code></pre>
+            </section>
+
+            <hr>
+
+            <!-- Conclusion -->
+            <section>
+                <h1>Implications for AI Safety</h1>
+
+                <p>This paper represents a paradigm shift in how we think about AI safety:</p>
+
+                <div class="callout insight">
+                    <div class="callout-title">From Post-Hoc to Pretraining</div>
+                    <p>Safety should be <strong>baked into pretraining</strong>, not bolted on afterward. The most robust way to prevent a model from having dangerous capabilities is to never teach it those capabilities in the first place.</p>
+                </div>
+
+                <h3>Open Questions</h3>
+                <ul>
+                    <li><strong>Dual-use information</strong>: How do we handle knowledge that's dangerous in some contexts but valuable in others?</li>
+                    <li><strong>U-shaped scaling</strong>: Will very large models be able to "grok" filtered capabilities from minimal data?</li>
+                    <li><strong>In-context learning</strong>: Can models learn filtered capabilities from examples provided at inference time?</li>
+                    <li><strong>Alignment filtering</strong>: Could similar techniques reduce scheming or misalignment risks?</li>
+                </ul>
+
+                <h3>Further Reading</h3>
+                <ul>
+                    <li><a href="https://arxiv.org/abs/2601.21571">Original Paper</a> (Rathi & Radford, 2026)</li>
+                    <li><a href="https://github.com/neilrathi/token-filtering">Code Repository</a></li>
+                    <li><a href="https://arxiv.org/abs/2508.06601">Deep Ignorance</a> (O'Brien et al., 2025) - Document filtering baseline</li>
+                    <li><a href="https://arxiv.org/abs/2403.03218">WMDP Benchmark</a> (Li et al., 2024) - Capability unlearning</li>
+                </ul>
+            </section>
+        </main>
+
+        <footer class="footer">
+            <p>Created with Remotion</p>
+            <p style="margin-top: 0.5rem; font-size: 0.8rem;">Based on "Shaping capabilities with token-level data filtering" (arXiv:2601.21571)</p>
+        </footer>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script>
+        hljs.highlightAll();
+
+        // Checkbox persistence
+        const STORAGE_KEY = 'token-filtering-progress';
+
+        function loadProgress() {
+            try { return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {}; }
+            catch { return {}; }
+        }
+
+        function saveProgress(progress) {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+        }
+
+        document.querySelectorAll('.checklist input[type="checkbox"]').forEach(checkbox => {
+            const key = checkbox.dataset.key;
+            if (!key) return;
+            const progress = loadProgress();
+            checkbox.checked = !!progress[key];
+            checkbox.addEventListener('change', () => {
+                const progress = loadProgress();
+                progress[key] = checkbox.checked;
+                saveProgress(progress);
+            });
+        });
+    </script>
+</body>
+</html>
